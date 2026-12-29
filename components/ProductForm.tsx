@@ -22,7 +22,9 @@ export default function ProductForm({ product, categories, currency, onClose, on
     if (!url) return setNote("Paste a product link first.");
     setFilling(true); setNote("Reading the page…"); setError("");
     try {
-      const res = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+      const { data: auth } = await supabase().auth.getSession();
+      const headers = { authorization: `Bearer ${auth.session?.access_token ?? ""}` };
+      const res = await fetch("/api/import", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const d = await res.json().catch(() => ({ error: "Auto-fill failed." }));
       if (!res.ok) throw new Error(d.error);
       const got: string[] = [], notes: string[] = [];
@@ -34,7 +36,7 @@ export default function ProductForm({ product, categories, currency, onClose, on
       if (d.currency && d.currency !== currency) notes.push(`Price is listed as ${d.price ?? "?"} ${d.currency}; enter it in ${currency}.`);
       else fill("price", d.price);
       if (d.image && !preview) {
-        const img = await fetch(`/api/import?image=${encodeURIComponent(d.image)}`);
+        const img = await fetch(`/api/import?image=${encodeURIComponent(d.image)}`, { headers });
         if (img.ok) {
           const blob = await img.blob();
           setFile(new File([blob], "imported", { type: blob.type }));

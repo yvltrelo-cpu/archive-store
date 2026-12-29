@@ -1,15 +1,20 @@
-import { redirect } from "next/navigation";
+"use client";
+import { useEffect, useState } from "react";
 import Dashboard from "@/components/Dashboard";
 import Setup from "@/components/Setup";
 import { configured } from "@/lib/env";
-import { serverClient } from "@/lib/server";
+import { supabase } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Admin", robots: { index: false } };
-
-export default async function Admin() {
+// Sends non-admins to the login page. The database rules are what actually protect the data.
+export default function Admin() {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    if (!configured) return;
+    supabase().rpc("is_admin").then(({ data }) => {
+      if (data === true) setAllowed(true);
+      else window.location.replace("/admin/login");
+    });
+  }, []);
   if (!configured) return <Setup />;
-  const db = await serverClient();
-  if ((await db.rpc("is_admin")).data !== true) redirect("/admin/login");
-  return <Dashboard />;
+  return allowed ? <Dashboard /> : <div className="admin" />;
 }

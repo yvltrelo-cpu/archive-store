@@ -1,0 +1,11 @@
+{
+  "name": "archive-store",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./out", "binding": "ASSETS", "not_found_handling": "404-page" },
+  // Public values, safe to commit. Never put the service_role / secret key here.
+  "vars": {
+    "SUPABASE_URL": "https://yzmjkkofyfvryjrygcdt.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_2yMIwZEjFoX74NAcdkjtwQ_f-KUXn9e"
+  }
+}

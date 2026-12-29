@@ -1,4 +1,4 @@
-export default function Loading() {
+export default function Skeleton() {
   return (
     <div className="shop" aria-label="Loading">
       <div className="shop-in">

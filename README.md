@@ -17,12 +17,14 @@ You need Node.js 20.9 or newer.
 3. In this folder: `npm install`, then `npm run dev`.
 4. Open http://localhost:3000 and http://localhost:3000/admin.
 
-## 3. Put it online (Netlify)
-1. Push this folder to a GitHub repository (`.env.local` is ignored automatically).
-2. On https://netlify.com choose "Add new project > Import from Git".
-3. Add the two variables from `.env.local` under Environment variables, then deploy.
+## 3. Put it online (Cloudflare)
+1. At https://dash.cloudflare.com open **Workers & Pages > Create** and import this GitHub repository.
+2. Project name: `archive-store` (it must match `wrangler.jsonc`).
+3. Build command: `npm run build`. Deploy command: `npx wrangler deploy`. Deploy.
 
-Vercel also works, but its free Hobby plan is for non-commercial sites only.
+The project address and public key are in `.env.production` and `wrangler.jsonc`; change both if you
+move to another Supabase project. `npm run preview` runs the site as Cloudflare would.
+Auto-fill needs Cloudflare, so it does not work under `npm run dev`.
 
 ## Auto-fill
 In the product form, paste a link and press "Auto-fill from link". It works on pages that publish

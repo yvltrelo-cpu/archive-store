@@ -1,26 +1,16 @@
-import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
-
 export type Details = { name?: string; price?: number; currency?: string; brand?: string; description?: string; image?: string };
 
-// The server must never be talked into fetching private or internal addresses.
-const blocked = new BlockList();
-for (const [a, p] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const) blocked.addSubnet(a, p, "ipv4");
-
-export function isPublicAddress(address: string) {
-  if (isIP(address) === 4) return !blocked.check(address, "ipv4");
-  // IPv6: global unicast only, without tunnel ranges that can wrap private IPv4.
-  return isIP(address) === 6 && /^[23]/.test(address) && !/^(2001:0{0,4}:|2002:)/i.test(address);
+// Only public web addresses by name: no IP addresses, localhost or internal hostnames.
+export function isAllowedUrl(url: URL) {
+  const host = url.hostname.replace(/\.$/, "").toLowerCase();
+  return ["http:", "https:"].includes(url.protocol) && host.includes(".") && !url.port
+    && !host.startsWith("[") && !/^[\d.]+$/.test(host) && !/\.(local|internal|localhost|home\.arpa)$/.test(host);
 }
 
 export async function safeFetch(link: string, maxBytes: number) {
   let url = new URL(link);
   for (let hop = 0; hop < 5; hop++) {
-    if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only web links work.");
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    const found = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-    if (!found.length || !found.every((f) => isPublicAddress(f.address))) throw new Error("That address is not allowed.");
+    if (!isAllowedUrl(url)) throw new Error("That address is not allowed.");
     const res = await fetch(url, {
       redirect: "manual", signal: AbortSignal.timeout(8000),
       headers: { "user-agent": "Mozilla/5.0 (compatible; ProductImport/1.0)", "accept-language": "en-US,en" },
@@ -28,14 +18,20 @@ export async function safeFetch(link: string, maxBytes: number) {
     const next = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && next) { url = new URL(next, url); continue; }
     if (!res.ok || !res.body) throw new Error(`The site refused the request (${res.status}).`);
+    const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.length;
-      if (size > maxBytes) throw new Error("That file is too large.");
-      chunks.push(chunk);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > maxBytes) { await reader.cancel(); throw new Error("That file is too large."); }
+      chunks.push(value);
     }
-    return { body: Buffer.concat(chunks), type: (res.headers.get("content-type") ?? "").split(";")[0].trim(), url: url.href };
+    const body = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) { body.set(c, at); at += c.length; }
+    return { body, type: (res.headers.get("content-type") ?? "").split(";")[0].trim(), url: url.href };
   }
   throw new Error("Too many redirects.");
 }
